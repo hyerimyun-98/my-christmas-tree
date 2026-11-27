@@ -90,10 +90,14 @@
   .treeCols button{flex:1 1 30%;min-width:88px;padding:9px 6px;border-radius:12px;border:1px solid rgba(160,255,190,.25);background:rgba(255,255,255,.05);color:#e8fff0;font:700 13px var(--kr);cursor:pointer}
   .treeCols button.on{border-color:#fff;box-shadow:0 0 0 1px #fff inset;background:rgba(255,255,255,.12)}
   .treeCols button i{display:block;height:6px;border-radius:3px;margin-bottom:6px}
+  .titleCols{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
+  .titleCols button{width:30px;height:30px;border-radius:50%;border:2px solid transparent;cursor:pointer}
+  .titleCols button.on{border-color:#fff;box-shadow:0 0 10px rgba(255,255,255,.6)}
   .bellFall{position:fixed;left:0;top:0;z-index:25;pointer-events:none;font-size:26px;filter:drop-shadow(0 0 6px rgba(255,210,80,.8))}
   body.landing #topbar, body.landing #hud, body.landing #street, body.landing #tunnel, body.landing #greet,
   body.landing #btnAdd, body.landing #labTitle, body.landing #guide, body.landing .bestFloat{display:none!important}
   #rRep{display:none!important}
+  #cReact, .rx{display:none!important}   /* 나만의 트리: 좋아요 없음 */
   /* ---------- 첫 화면: 나만의 트리 만들기 ---------- */
   #landing{position:fixed;inset:0;z-index:30;display:flex;align-items:flex-end;overflow-y:auto;justify-content:center;padding:16px 14px calc(18px + env(safe-area-inset-bottom));
     background:linear-gradient(to top, rgba(3,5,10,.96) 0, rgba(3,5,10,.86) 52%, rgba(3,5,10,.15) 100%)}
@@ -521,6 +525,8 @@
     <input id="lgTitle" type="text" maxlength="24" placeholder="예: 혜림의 크리스마스 트리">
     <label>트리 색깔</label>
     <div class="treeCols" id="lgCols"></div>
+    <label>트리 이름 글씨 색</label>
+    <div class="titleCols" id="lgTc"></div>
     <button type="button" class="go" id="lgGo">🎄 내 트리 만들기</button>
     <div class="err" id="lgErr"></div>
     <div class="mine hidden" id="lgMine"><label>내가 만든 트리</label><div id="lgMineList"></div></div>
@@ -553,6 +559,8 @@
       <input type="text" id="owTreeTitle" maxlength="24">
       <label>트리 색깔</label>
       <div class="treeCols" id="owCols"></div>
+      <label>트리 이름 글씨 색</label>
+      <div class="titleCols" id="owTc"></div>
       <label for="owName">내 이름</label>
       <input type="text" id="owName" maxlength="12">
       <label>꼭대기 장식 (레벨 10부터)</label>
@@ -587,8 +595,8 @@
       <label for="fText">메시지</label>
       <textarea id="fText" rows="3" maxlength="80" placeholder="메리 크리스마스! 올해도 고마웠어 :) (사진만 보내도 돼요)"></textarea>
       <div class="count"><span id="fCount">0</span>/80</div>
-      <label class="noEdit">사진 (선택)</label>
-      <div class="photoRow noEdit">
+      <label class="noEdit hidden">사진 (선택)</label>
+      <div class="photoRow noEdit hidden">
         <label class="pick" for="fPhoto" id="fPhotoBtn">📷 사진 추가</label>
         <input type="file" id="fPhoto" accept="image/*" hidden>
         <div id="fPhotoPrev" class="hidden"><img id="fPhotoImg" alt="Selected photo"><button type="button" id="fPhotoDel" aria-label="사진 빼기">✕</button></div>
@@ -659,7 +667,7 @@
   <p class="txt">메시지가 쌓일수록 트리가 레벨업해요&hellip; 레벨이 오르면 무슨 일이 <i>일어날지도</i>? 👀</p>
   <p class="stat" id="gLevel"></p>
   <h3>// EASTER EGGS</h3>
-  <p class="txt">트리 곳곳에 이스터에그가 숨어 있어요. 이 트리에 온 사람들이 같이 찾아요! 🥚</p>
+  <p class="txt">트리 곳곳에 이스터에그가 숨어 있어요. 몇 개나 찾을 수 있을까요? 🥚</p>
   <p class="stat" id="gEggs"></p>
   <button class="tog" id="gEggTog" aria-expanded="false"></button>
   <ul id="gEggList" class="hidden"></ul>
@@ -834,6 +842,19 @@ const TREE_THEMES = {
   blue:    { label: "파랑",   bar: "linear-gradient(90deg,#1f4f9a,#7cc4ff)", fol: (hv, lv) => `hsl(${205 + hv * 10},${70 + hv * 6}%,${(14 + lv * 3.8).toFixed(1)}%)` },
 };
 let TREE_THEME = "green";
+/* 트리 이름(트리 밑 글자) 색깔 */
+const TITLE_COLORS = { purple: "#b98cff", gold: "#ffd34d", white: "#f4f7fb", red: "#ff5a6e", green: "#7be495", sky: "#7cc4ff", pink: "#ff8fd1", orange: "#ffad5c" };
+function setTitleColor(k){
+  const c = TITLE_COLORS[k] || TITLE_COLORS.purple, lt = document.getElementById("labTitle");
+  if (lt){ lt.style.color = c; lt.style.textShadow = `0 0 6px ${c}bb, 0 0 16px ${c}66`; }
+}
+function renderTitleCols(box, cur, onPick){
+  box.innerHTML = "";
+  for (const [k, hex] of Object.entries(TITLE_COLORS)){
+    const b = document.createElement("button"); b.type = "button"; b.title = k; b.style.background = hex;
+    b.className = k === cur ? "on" : ""; b.onclick = () => onPick(k); box.appendChild(b);
+  }
+}
 let FOL = [0,1,2].map(hv => Array.from({length: 16}, (_, lv) => TREE_THEMES.green.fol(hv, lv)));
 function setTreeTheme(k){
   TREE_THEME = TREE_THEMES[k] ? k : "green";
@@ -2074,7 +2095,7 @@ const EGG_HINTS = {
   mail: "메일함을 계속 두드려 보면?", wish: "하늘의 별 하나가 조금 달라 보여요?", trash: "Tap the trash can again and again?", cookie: "트리 기둥 뒤에 누가 숨어 있나?", shake: "화면 전체가 스노우볼이라면?", float: "떠다니는 메시지를 계속 응원하면?", globe: "땅 위의 스노우볼 하나는 메시지가 아니에요…", bear: "트리를 아주 오래 켜 두면…?", party: "메일함을 누르고… 놓지 않으면?", bell: "음악 버튼을 계속 누르면 무슨 소리가?",
 };
 let eggListOpen = false;
-// 이스터에그는 모두가 공유해요: 누군가 찾으면 Firebase /eggs 에 기록되고 모두의 카운트가 올라가요
+// 이스터에그는 각자 찾아요: 내 기기에만 기록돼요 (트리마다 따로)
 let eggs = new Set();
 const EGG_KEY = "mt2.eggs." + (TID || "demo");   // Firebase 쓰기가 실패해도 내 브라우저에서 찾은 건 기억
 try { localStorage.removeItem("mt2.eggs"); localStorage.removeItem("mt2.eggs.v2"); } catch(_){}
@@ -2088,13 +2109,8 @@ function egg(id, msg){
   const isNew = !eggs.has(id);
   eggs.add(id); localEggs.add(id);
   try { localStorage.setItem(EGG_KEY, JSON.stringify([...localEggs])); } catch(_){}
-  if (isNew && DB && !PREVIEW){
-    // 아직 아무도 못 찾은 에그일 때만 저장돼요 (규칙: 이미 있으면 거절) → 성공하면 내가 1등!
-    fetch(`${DB}/eggs/${id}.json`, { method: "PUT", body: JSON.stringify({ t: Date.now() }) })
-      .then(res => { if (res.ok) setTimeout(() => askEggName(id), 1800); }).catch(() => {});
-  } else if (isNew && PREVIEW) setTimeout(() => askEggName(id), 1800);
-  const by = eggBy[id] ? ` · 최초 발견: ${eggBy[id]}` : "";
-  toast(isNew ? `🥚 새 이스터에그 발견! (모두 ${eggs.size}/${EGG_TOTAL}개 찾음) ${msg}` : `${msg} (이미 발견됨${by})`, 3400);
+  // 나만의 트리: 이스터에그는 각자 찾아요 (내 기기에만 기록, 공유·1등 이름 없음)
+  toast(isNew ? `🥚 새 이스터에그 발견! (${eggs.size}/${EGG_TOTAL}개 찾음) ${msg}` : `${msg} (이미 찾은 에그)`, 3400);
   renderGuide(); updateHud();
 }
 let eggNameId = null;
@@ -2116,28 +2132,10 @@ $("#enForm").addEventListener("submit", e => {
   try { localStorage.setItem("mt2.eggName", name); } catch(_){}
   eggBy[id] = name; eggNameId = null;
   $("#eggName").classList.add("hidden");
-  if (DB && !PREVIEW) fetch(`${DB}/eggs/${id}/by.json`, { method: "PUT", body: JSON.stringify(name) }).catch(() => {});
   toast(`🏅 이름을 남겼어요! ${name}님이 처음 찾은 걸 모두가 볼 수 있어요.`, 3000);
   renderGuide();
 });
-async function loadEggs(){
-  if (!DB || PREVIEW) return;
-  try {
-    const res = await fetch(`${DB}/eggs.json`, { cache: "no-store" });
-    if (!res.ok) return;
-    const data = (await res.json()) || {};
-    // 예전에 저장이 막혔던 내 브라우저의 기록을 Firebase에 다시 올려서 공유
-    for (const id of localEggs){
-      if (EGG_IDS.has(id) && !data[id]) fetch(`${DB}/eggs/${id}.json`, { method: "PUT", body: JSON.stringify({ t: Date.now() }) }).catch(() => {});
-    }
-    for (const [id, v] of Object.entries(data)) if (v && typeof v.by === "string" && v.by.trim()) eggBy[id] = v.by.trim().slice(0, 12);
-    const next = new Set([...Object.keys(data), ...localEggs].filter(id => EGG_IDS.has(id)));
-    const gained = next.size - eggs.size;
-    if (eggsLoaded && gained > 0) toast(`🥚 누군가 새 이스터에그를 찾았어요! (${next.size}/${EGG_TOTAL})`, 3400);
-    eggs = next; eggsLoaded = true;
-    renderGuide(); updateHud();
-  } catch(_){}
-}
+function loadEggs(){}   // 이스터에그는 내 기기에만 기록돼요 — 다른 사람이 찾은 건 내 기록에 영향을 주지 않아요
 function wake(){
   lastInput = t;
   if (sleeping){ sleeping = false; egg("sleep", "😳 졸린 트리를 깨웠어요!"); }
@@ -2179,7 +2177,7 @@ function renderGuide(){
   const el = $("#gLevel"); if (!el) return;
   const next = (LEVEL + 1) * CONFIG.PER_LEVEL;
   el.textContent = LEVEL >= MAX_LEVEL ? `Level ${LEVEL}/${MAX_LEVEL} · MAX` : `레벨 ${LEVEL}/${MAX_LEVEL} · 장식 ${next}개에서 다음 레벨`;
-  $("#gEggs").textContent = `찾은 에그 ${eggs.size}/${EGG_TOTAL}개 (방문자 모두 함께)`;
+  $("#gEggs").textContent = `내가 찾은 에그 ${eggs.size}/${EGG_TOTAL}개`;
   const tog = $("#gEggTog"), ul = $("#gEggList");
   tog.disabled = eggs.size === 0;
   if (!eggs.size) eggListOpen = false;
@@ -2193,7 +2191,6 @@ function renderGuide(){
     li.innerHTML = '<span class="mk"></span><span class="tx"></span>';
     li.querySelector(".mk").textContent = icon;
     li.querySelector(".tx").textContent = EGG_HINTS[id];
-    if (eggBy[id]){ const b = document.createElement("span"); b.className = "by"; b.textContent = `🏅 최초 발견: ${eggBy[id]}`; li.querySelector(".tx").appendChild(b); }
     ul.appendChild(li);
   }
 }
@@ -2690,7 +2687,7 @@ addEventListener("popstate", e => {
   if (top) showOv(top);
 });
 function backOv(){ if (ovStack.length) history.back(); }
-function restoreTheme(){ if (meta) setTreeTheme(meta.tree); }
+function restoreTheme(){ if (meta){ setTreeTheme(meta.tree); setTitleColor(meta.tc); } }
 function closeAllOv(){ if (ovStack.length) history.go(-ovStack.length); }
 function updateBackBtn(){
   const b = $("#cBack"); if (!b) return;
@@ -3307,7 +3304,7 @@ const RM_TEXT = "삭제된 편지입니다.";
 const label = m => m.text || "📷 (사진)";   // 사진만 있는 편지의 미리보기 문구
 
 async function loadReactions(){
-  if (PREVIEW) return;
+  return;   // 좋아요 없음
   if (!DB){
     try { reactions = JSON.parse(localStorage.getItem("mt2.reactions." + (TID || "demo")) || "{}") || {}; } catch(_){ reactions = {}; }
     afterReactions(); return;
@@ -3421,7 +3418,7 @@ $("#rLike").onclick = () => react("like");
 $("#rRep").onclick = () => react("report");
 
 // 목록에서 바로 누를 수 있는 작은 이모지 버튼 묶음
-function makeRx(m){
+function makeRx(m){ return document.createElement("span");   // 좋아요 없음
   const box = document.createElement("span"); box.className = "rx";
   const add = (type, label, on) => {
     const b = document.createElement("button"); b.type = "button"; b.textContent = label;
@@ -3898,7 +3895,7 @@ function applyMeta(){
   const title = meta.title || `${ownerName()}의 트리`;
   document.title = `${title} 🎄`;
   const lt = document.getElementById("labTitle"); if (lt) lt.textContent = title.toUpperCase() === title ? title : title;
-  setTreeTheme(meta.tree);
+  setTreeTheme(meta.tree); setTitleColor(meta.tc);
   CONFIG.STAR_TEXT = (meta.star || "").toUpperCase().replace(/[^A-Z0-9 ]/g, "").slice(0, 10);
   CONFIG.STAR_LOGO = !!CONFIG.STAR_TEXT;
   if (CONFIG.STAR_LOGO) LOGO = buildLogo(CONFIG.STAR_TEXT);
@@ -3952,14 +3949,15 @@ function renderLanding(){
   }
   $("#lgName").addEventListener("input", () => { $("#lgTitle").placeholder = `예: ${$("#lgName").value.trim() || "혜림"}의 크리스마스 트리`; });
 }
-let lgTheme = "green";
+let lgTheme = "green", lgTc = "purple";
 function drawLgCols(){ renderTreeCols($("#lgCols"), lgTheme, k => { lgTheme = k; setTreeTheme(k); drawLgCols(); }); }
-drawLgCols();
+function drawLgTc(){ renderTitleCols($("#lgTc"), lgTc, k => { lgTc = k; drawLgTc(); }); }
+drawLgCols(); drawLgTc();
 $("#lgGo").onclick = async () => {
   const owner = $("#lgName").value.trim().slice(0, 12);
   if (!owner){ $("#lgErr").textContent = "이름을 적어 주세요 ✏️"; $("#lgName").focus(); return; }
   const title = ($("#lgTitle").value.trim() || `${owner}의 크리스마스 트리`).slice(0, 24);
-  const id = newTreeId(), data = { owner, title, tree: lgTheme, star: "", dev: DEVICE, t: Date.now() };
+  const id = newTreeId(), data = { owner, title, tree: lgTheme, tc: lgTc, star: "", dev: DEVICE, t: Date.now() };
   const btn = $("#lgGo"); btn.disabled = true; $("#lgErr").textContent = "";
   try {
     if (ROOT){
@@ -4006,12 +4004,14 @@ function openOwner(){
   $("#owTreeTitle").value = meta.title || ""; $("#owName").value = meta.owner || "";
   $("#owStarText").value = meta.star || ""; setStarMode(meta.star ? "text" : "star");
   owTheme = TREE_THEMES[meta.tree] ? meta.tree : "green"; drawOwCols();
+  owTc = TITLE_COLORS[meta.tc] ? meta.tc : "purple"; drawOwTc();
   renderNotify();
   $("#ovStatus").textContent = "";
   pushOv("ownerView");
 }
 $("#btnOwner").onclick = openOwner;
-let owTheme = "green";
+let owTheme = "green", owTc = "purple";
+function drawOwTc(){ renderTitleCols($("#owTc"), owTc, k => { owTc = k; setTitleColor(k); drawOwTc(); }); }
 // 꾸미기 창을 저장하지 않고 닫으면 원래 트리 색으로 되돌려요
 new MutationObserver(() => { if ($("#ownerView").classList.contains("hidden")) restoreTheme(); }).observe($("#ownerView"), { attributes: true, attributeFilter: ["class"] });
 function drawOwCols(){ renderTreeCols($("#owCols"), owTheme, k => { owTheme = k; setTreeTheme(k); drawOwCols(); }); }
@@ -4022,7 +4022,7 @@ $("#owSave").onclick = async () => {
   const star = starMode === "text" ? $("#owStarText").value.toUpperCase().replace(/[^A-Z0-9 ]/g, "").trim().slice(0, 10) : "";
   if (starMode === "text" && !star){ $("#ovStatus").textContent = "꼭대기 글자는 영어 대문자·숫자로 적어 주세요 (예: HYERIM)"; return; }
   try {
-    await saveMeta({ title: title || `${owner}의 크리스마스 트리`, owner, star, tree: owTheme });
+    await saveMeta({ title: title || `${owner}의 크리스마스 트리`, owner, star, tree: owTheme, tc: owTc });
     $("#ovStatus").textContent = "✅ 저장했어요! 모두에게 바뀐 트리가 보여요.";
     burst(cx / cw, rows * 0.35, 40, RAINBOW.map(x => x[5]), rows * 0.12);
   } catch (err){ console.error(err); $("#ovStatus").textContent = "저장하지 못했어요. 잠시 후 다시 시도해 주세요."; }
